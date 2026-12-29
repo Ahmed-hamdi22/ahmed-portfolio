@@ -6,3 +6,4 @@ build/
 dist/
 *.tsbuildinfo
 .qa/
+.analytics-data/
