@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { siteConfig } from "@/lib/data";
 import { PortfolioProvider } from "@/components/providers/PortfolioProvider";
+import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
 import "./globals.css";
 import "./production.css";
 
@@ -49,6 +51,10 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const umamiWebsiteId = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID;
+  const umamiSrc =
+    process.env.NEXT_PUBLIC_UMAMI_SRC || "https://cloud.umami.is/script.js";
+
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
@@ -67,7 +73,18 @@ export default function RootLayout({
         />
       </head>
       <body className="v1" suppressHydrationWarning>
-        <PortfolioProvider>{children}</PortfolioProvider>
+        <PortfolioProvider>
+          {children}
+          <AnalyticsTracker />
+        </PortfolioProvider>
+        {umamiWebsiteId ? (
+          <Script
+            src={umamiSrc}
+            data-website-id={umamiWebsiteId}
+            strategy="afterInteractive"
+            defer
+          />
+        ) : null}
       </body>
     </html>
   );
