@@ -86,7 +86,8 @@ export interface TrafficAlert {
 
 export interface AnalyticsSummary {
   generatedAt: string;
-  storageMode: "redis" | "local";
+  storageMode: "redis" | "local" | "vercel-ephemeral";
+  storageWarning?: string;
   today: {
     date: string;
     visitors: number;

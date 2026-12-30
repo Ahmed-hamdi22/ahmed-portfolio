@@ -172,6 +172,33 @@ test("referrer page sanitizer, duration clamp, and CSV escaping work safely", ()
   assert.equal(privacy.escapeCsvCell("2026-12-29"), "2026-12-29");
 });
 
+test("isSameOriginRequest handles proxy headers and DNT is opt-in", () => {
+  const req = {
+    headers: new Headers({
+      origin: "https://ahmed-hamdi-dev.vercel.app",
+      "x-forwarded-host": "ahmed-hamdi-dev.vercel.app, internal.vercel.app",
+      "sec-fetch-site": "same-origin",
+    }),
+  };
+  assert.equal(privacy.isSameOriginRequest(req), true);
+
+  const crossOrigin = {
+    headers: new Headers({
+      origin: "https://evil.example.com",
+      host: "ahmed-hamdi-dev.vercel.app",
+      "sec-fetch-site": "cross-site",
+    }),
+  };
+  assert.equal(privacy.isSameOriginRequest(crossOrigin), false);
+
+  const dntHeaders = new Headers({ dnt: "1" });
+  delete process.env.ANALYTICS_RESPECT_DNT;
+  assert.equal(privacy.shouldRespectPrivacySignal(dntHeaders), false);
+  process.env.ANALYTICS_RESPECT_DNT = "true";
+  assert.equal(privacy.shouldRespectPrivacySignal(dntHeaders), true);
+  delete process.env.ANALYTICS_RESPECT_DNT;
+});
+
 test("rate limiter blocks after max attempts and resets cleanly", async () => {
   const key = `test-key-${Date.now()}`;
   for (let i = 0; i < 5; i++) {

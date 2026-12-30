@@ -20,6 +20,10 @@ export function isBotUserAgent(userAgent: string): boolean {
 }
 
 export function shouldRespectPrivacySignal(headers: Headers): boolean {
+  // Zero-PII analytics (no cookies, no IP storage, no cross-site tracking) runs
+  // for all visitors by default, like Plausible/Umami. Set ANALYTICS_RESPECT_DNT=true
+  // to drop requests that send DNT: 1 or Sec-GPC: 1.
+  if (process.env.ANALYTICS_RESPECT_DNT !== "true") return false;
   const dnt = headers.get("dnt");
   const gpc = headers.get("sec-gpc");
   return dnt === "1" || gpc === "1";
@@ -261,17 +265,25 @@ export function getUtcDay(date = new Date()): string {
 
 export function isSameOriginRequest(request: Request): boolean {
   const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+  if (
+    fetchSite &&
+    fetchSite !== "same-origin" &&
+    fetchSite !== "same-site" &&
+    fetchSite !== "none"
+  ) {
     return false;
   }
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  const host =
+  const rawHost =
     request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!rawHost) return false;
+  // Proxies can send comma-separated host values; take the first (client-facing) one.
+  const host = rawHost.split(",")[0]?.trim().toLowerCase();
   if (!host) return false;
   try {
     const originHost = new URL(origin).host.toLowerCase();
-    return originHost === host.toLowerCase();
+    return originHost === host;
   } catch {
     return false;
   }

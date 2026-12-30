@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type {
   AnalyticsSummary,
@@ -10,42 +11,62 @@ import type {
 import { escapeCsvCell, getUtcDay } from "./privacy";
 
 const MAX_LOCAL_EVENTS = 50_000;
-const LOCAL_DATA_DIR = path.join(process.cwd(), ".analytics-data");
+const MAX_REDIS_EVENTS = 10_000;
+const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const LOCAL_DATA_DIR = isVercel
+  ? path.join(os.tmpdir(), "portfolio-analytics")
+  : path.join(process.cwd(), ".analytics-data");
 const LOCAL_DATA_FILE = path.join(LOCAL_DATA_DIR, "events.json");
 const REDIS_EVENTS_KEY = "portfolio:analytics:events:v1";
+
+const globalForAnalytics = globalThis as typeof globalThis & {
+  __portfolioAnalyticsEvents?: StoredAnalyticsEvent[];
+};
 
 function getRedisConfig(): { url: string; token: string } | null {
   const url =
     process.env.UPSTASH_REDIS_REST_URL?.trim() ||
-    process.env.KV_REST_API_URL?.trim();
+    process.env.KV_REST_API_URL?.trim() ||
+    process.env.REDIS_REST_URL?.trim() ||
+    process.env.STORAGE_REST_API_URL?.trim();
   const token =
     process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
-    process.env.KV_REST_API_TOKEN?.trim();
+    process.env.KV_REST_API_TOKEN?.trim() ||
+    process.env.REDIS_REST_TOKEN?.trim() ||
+    process.env.STORAGE_REST_API_TOKEN?.trim();
   if (!url || !token) return null;
   return { url: url.replace(/\/+$/, ""), token };
 }
 
-export function getStorageMode(): "redis" | "local" {
-  return getRedisConfig() ? "redis" : "local";
+export function getStorageMode(): "redis" | "local" | "vercel-ephemeral" {
+  if (getRedisConfig()) return "redis";
+  if (isVercel) return "vercel-ephemeral";
+  return "local";
 }
 
 async function readLocalEvents(): Promise<StoredAnalyticsEvent[]> {
   try {
     const raw = await fs.readFile(LOCAL_DATA_FILE, "utf8");
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as StoredAnalyticsEvent[]) : [];
+    if (Array.isArray(parsed)) {
+      globalForAnalytics.__portfolioAnalyticsEvents =
+        parsed as StoredAnalyticsEvent[];
+      return parsed as StoredAnalyticsEvent[];
+    }
   } catch {
-    return [];
+    // Fall back to in-memory buffer for warm serverless instances
   }
+  return globalForAnalytics.__portfolioAnalyticsEvents ?? [];
 }
 
 async function writeLocalEvents(events: StoredAnalyticsEvent[]): Promise<void> {
-  await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
   const trimmed =
     events.length > MAX_LOCAL_EVENTS
       ? events.slice(events.length - MAX_LOCAL_EVENTS)
       : events;
-  const tempFile = `${LOCAL_DATA_FILE}.${process.pid}.tmp`;
+  globalForAnalytics.__portfolioAnalyticsEvents = trimmed;
+  await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
+  const tempFile = `${LOCAL_DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
   await fs.writeFile(tempFile, JSON.stringify(trimmed), "utf8");
   await fs.rename(tempFile, LOCAL_DATA_FILE);
 }
@@ -66,13 +87,24 @@ export async function recordAnalyticsEvent(
         },
         body: JSON.stringify([
           ["LPUSH", REDIS_EVENTS_KEY, JSON.stringify(event)],
-          ["LTRIM", REDIS_EVENTS_KEY, 0, MAX_LOCAL_EVENTS - 1],
+          ["LTRIM", REDIS_EVENTS_KEY, 0, MAX_REDIS_EVENTS - 1],
         ]),
         cache: "no-store",
       });
-      if (response.ok) return;
-    } catch {
-      // Fall through to local file store only if writable
+      if (response.ok) {
+        const result = (await response.json().catch(() => null)) as
+          | Array<{ error?: string }>
+          | null;
+        const firstError = result?.find((r) => r?.error)?.error;
+        if (!firstError) return;
+        console.error("[analytics] Redis pipeline error:", firstError);
+      } else {
+        console.error(
+          `[analytics] Redis write failed with HTTP ${response.status}`,
+        );
+      }
+    } catch (err) {
+      console.error("[analytics] Redis write exception:", err);
     }
   }
 
@@ -82,8 +114,8 @@ export async function recordAnalyticsEvent(
       current.push(event);
       await writeLocalEvents(current);
     })
-    .catch(() => {
-      // Ignore write failures in read-only serverless environments
+    .catch((err) => {
+      console.error("[analytics] Fallback local write failed:", err);
     });
   await writeQueue;
 }
@@ -92,16 +124,29 @@ async function readAllEvents(): Promise<StoredAnalyticsEvent[]> {
   const redis = getRedisConfig();
   if (redis) {
     try {
-      const response = await fetch(
-        `${redis.url}/lrange/${REDIS_EVENTS_KEY}/0/${MAX_LOCAL_EVENTS - 1}`,
-        {
-          headers: { Authorization: `Bearer ${redis.token}` },
-          cache: "no-store",
+      // Use POST JSON command array to avoid URL-encoding issues with ':' in keys
+      const response = await fetch(redis.url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify([
+          "LRANGE",
+          REDIS_EVENTS_KEY,
+          0,
+          MAX_REDIS_EVENTS - 1,
+        ]),
+        cache: "no-store",
+      });
       if (response.ok) {
-        const payload = (await response.json()) as { result?: string[] };
-        if (Array.isArray(payload.result)) {
+        const payload = (await response.json()) as {
+          result?: string[];
+          error?: string;
+        };
+        if (payload.error) {
+          console.error("[analytics] Redis read error:", payload.error);
+        } else if (Array.isArray(payload.result)) {
           const events: StoredAnalyticsEvent[] = [];
           for (const item of payload.result) {
             try {
@@ -119,9 +164,13 @@ async function readAllEvents(): Promise<StoredAnalyticsEvent[]> {
           }
           return events;
         }
+      } else {
+        console.error(
+          `[analytics] Redis read failed with HTTP ${response.status}`,
+        );
       }
-    } catch {
-      // Fall back to local store
+    } catch (err) {
+      console.error("[analytics] Redis read exception:", err);
     }
   }
   return readLocalEvents();

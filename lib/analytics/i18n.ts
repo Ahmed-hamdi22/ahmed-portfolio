@@ -27,6 +27,10 @@ export const dashboardCopy = {
     storage: "Storage",
     storageRedis: "Upstash Redis / KV",
     storageLocal: "Local JSON",
+    storageVercelEphemeral: "Temporary (Connect Redis)",
+    vercelStorageWarningTitle: "Persistent storage not connected on Vercel",
+    vercelStorageWarningBody:
+      "Visits are currently saved only in temporary serverless memory and can disappear between requests or cold starts. Go to Vercel → Storage → Create Database → Upstash Redis (Free), connect it to this project, and redeploy.",
     copySummary: "Copy Daily Summary",
     copied: "Copied!",
     exportCsv: "Export CSV",
@@ -138,6 +142,10 @@ export const dashboardCopy = {
     storage: "التخزين",
     storageRedis: "Upstash Redis / KV",
     storageLocal: "ملف JSON محلي",
+    storageVercelEphemeral: "مؤقت (اربط Redis)",
+    vercelStorageWarningTitle: "التخزين الدائم غير متصل على Vercel",
+    vercelStorageWarningBody:
+      "يتم حفظ الزيارات حالياً في ذاكرة مؤقتة فقط وقد تختفي بين الطلبات. افتح Vercel ← Storage ← Create Database ← Upstash Redis (مجاني)، واربطه بالمشروع ثم أعد النشر (Redeploy).",
     copySummary: "نسخ ملخص اليوم",
     copied: "تم النسخ!",
     exportCsv: "تصدير CSV",

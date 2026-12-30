@@ -422,11 +422,19 @@ export function AnalyticsDashboard({
                 {c.lastUpdated} <span dir="ltr">{lastUpdated}</span>
               </span>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center rounded-full border border-[#d7d0c5] dark:border-white/15 px-2 py-0.5 font-mono text-[10px]">
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                  summary.storageMode === "vercel-ephemeral"
+                    ? "border-amber-500/60 bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                    : "border-[#d7d0c5] dark:border-white/15"
+                }`}
+              >
                 {c.storage}:{" "}
                 {summary.storageMode === "redis"
                   ? c.storageRedis
-                  : c.storageLocal}
+                  : summary.storageMode === "vercel-ephemeral"
+                    ? c.storageVercelEphemeral
+                    : c.storageLocal}
               </span>
             </p>
           </div>
@@ -489,6 +497,24 @@ export function AnalyticsDashboard({
             </button>
           </div>
         </header>
+
+        {/* Vercel Ephemeral Storage Warning */}
+        {summary.storageMode === "vercel-ephemeral" && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-amber-500/60 bg-amber-500/10 text-amber-900 dark:text-amber-100 px-4 py-3.5 flex items-start gap-3"
+          >
+            <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">
+                {c.vercelStorageWarningTitle}
+              </p>
+              <p className="text-xs opacity-90 mt-0.5 leading-relaxed">
+                {c.vercelStorageWarningBody}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Anomaly Alerts */}
         {visibleAlerts.length > 0 && (

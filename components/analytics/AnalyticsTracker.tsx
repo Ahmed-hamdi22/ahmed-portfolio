@@ -7,18 +7,13 @@ import type { ClickLinkType } from "@/lib/analytics/types";
 const COLLECT_ENDPOINT = "/api/analytics/collect";
 const RETURNING_FLAG_KEY = "ah_visited";
 
-function isPrivacyOptOut(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const gpc = (navigator as Navigator & { globalPrivacyControl?: boolean })
-    .globalPrivacyControl;
-  return navigator.doNotTrack === "1" || gpc === true;
-}
-
-function sendEvent(payload: Record<string, unknown>) {
-  if (isPrivacyOptOut()) return;
+function sendEvent(
+  payload: Record<string, unknown>,
+  preferBeacon = false,
+) {
   try {
     const body = JSON.stringify(payload);
-    if (typeof navigator.sendBeacon === "function") {
+    if (preferBeacon && typeof navigator.sendBeacon === "function") {
       const blob = new Blob([body], { type: "application/json" });
       if (navigator.sendBeacon(COLLECT_ENDPOINT, blob)) {
         return;
@@ -41,7 +36,7 @@ function sendEvent(payload: Record<string, unknown>) {
  * with no user ID, no cookie, and no cross-site tracking.
  */
 function detectReturningVisitor(): boolean {
-  if (isPrivacyOptOut() || typeof window === "undefined") return false;
+  if (typeof window === "undefined") return false;
   try {
     const seen = window.localStorage.getItem(RETURNING_FLAG_KEY) === "1";
     if (!seen) {
@@ -103,7 +98,6 @@ export function AnalyticsTracker() {
   // 2. Track active time on page & bounce rate without storing any personal data.
   useEffect(() => {
     if (!pathname || pathname.startsWith("/analytics")) return;
-    if (isPrivacyOptOut()) return;
 
     const startedAt = Date.now();
     let sent = false;
@@ -124,12 +118,15 @@ export function AnalyticsTracker() {
         Math.min(1800, Math.round((Date.now() - startedAt) / 1000)),
       );
       const engaged = interactedRef.current || durationSec >= 10;
-      sendEvent({
-        type: "engagement",
-        path: pathname,
-        durationSec,
-        engaged,
-      });
+      sendEvent(
+        {
+          type: "engagement",
+          path: pathname,
+          durationSec,
+          engaged,
+        },
+        true,
+      );
     };
 
     const handleVisibilityChange = () => {
