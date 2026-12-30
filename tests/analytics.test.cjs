@@ -23,6 +23,7 @@ function loadTs(relative) {
       return { cookies: async () => ({ get: () => undefined }) };
     }
     if (id === "./privacy") return loadTs("lib/analytics/privacy.ts");
+    if (id === "./redis-config") return loadTs("lib/analytics/redis-config.ts");
     return require(id);
   };
 
@@ -48,6 +49,7 @@ function loadTs(relative) {
 const privacy = loadTs("lib/analytics/privacy.ts");
 const auth = loadTs("lib/analytics/auth.ts");
 const rateLimit = loadTs("lib/analytics/rate-limit.ts");
+const redisConfig = loadTs("lib/analytics/redis-config.ts");
 
 test("classifySource accurately identifies LinkedIn, Facebook, Google, and Direct", () => {
   assert.equal(
@@ -197,6 +199,32 @@ test("isSameOriginRequest handles proxy headers and DNT is opt-in", () => {
   process.env.ANALYTICS_RESPECT_DNT = "true";
   assert.equal(privacy.shouldRespectPrivacySignal(dntHeaders), true);
   delete process.env.ANALYTICS_RESPECT_DNT;
+});
+
+test("isRequestExcluded detects owner device cookie and redis config detects custom prefixes", () => {
+  const excludedReq = {
+    headers: new Headers({ cookie: "foo=bar; portfolio_analytics_exclude=1; other=baz" }),
+  };
+  const normalReq = {
+    headers: new Headers({ cookie: "foo=bar" }),
+  };
+  assert.equal(auth.isRequestExcluded(excludedReq), true);
+  assert.equal(auth.isRequestExcluded(normalReq), false);
+
+  const prevUrl = process.env.MY_PORTFOLIO_KV_REST_API_URL;
+  const prevTok = process.env.MY_PORTFOLIO_KV_REST_API_TOKEN;
+  process.env.MY_PORTFOLIO_KV_REST_API_URL = "https://example.upstash.io/";
+  process.env.MY_PORTFOLIO_KV_REST_API_TOKEN = "test-token";
+
+  const cfg = redisConfig.getRedisRestConfig();
+  assert.ok(cfg);
+  assert.equal(cfg.url, "https://example.upstash.io");
+  assert.equal(cfg.token, "test-token");
+
+  if (prevUrl === undefined) delete process.env.MY_PORTFOLIO_KV_REST_API_URL;
+  else process.env.MY_PORTFOLIO_KV_REST_API_URL = prevUrl;
+  if (prevTok === undefined) delete process.env.MY_PORTFOLIO_KV_REST_API_TOKEN;
+  else process.env.MY_PORTFOLIO_KV_REST_API_TOKEN = prevTok;
 });
 
 test("rate limiter blocks after max attempts and resets cleanly", async () => {

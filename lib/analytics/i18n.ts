@@ -83,6 +83,11 @@ export const dashboardCopy = {
     privacyFooter:
       "Privacy-first analytics: no cookies, no IP storage, no personal data collected. Respects DNT & GPC headers.",
     privacyFooterNote: "Daily unique visitors use rotating anonymous hashes.",
+    excludeDeviceTitle: "Exclude my visits on this device",
+    excludeDeviceOn: "ON — Visits from this browser will not be counted (stays active even after sign out).",
+    excludeDeviceOff: "OFF — Visits from this browser are currently counted.",
+    excludeOnLabel: "ON",
+    excludeOffLabel: "OFF",
     switchLang: "Switch to Arabic",
     langButton: "عربي",
     waShort: "WA",
@@ -198,6 +203,11 @@ export const dashboardCopy = {
     privacyFooter:
       "تحليلات تحافظ على الخصوصية: بدون كوكيز، بدون حفظ عناوين IP، وبدون بيانات شخصية. تحترم إشارات DNT و GPC.",
     privacyFooterNote: "يتم عدّ الزوار اليوميين باستخدام تجزئة مجهولة تتغير يومياً.",
+    excludeDeviceTitle: "استبعاد زياراتي من هذا الجهاز",
+    excludeDeviceOn: "مفعّل — لن يتم احتساب أي زيارة من هذا المتصفح (يظل مفعّلاً حتى بعد تسجيل الخروج).",
+    excludeDeviceOff: "متوقف — يتم احتساب زيارات هذا المتصفح حالياً.",
+    excludeOnLabel: "مفعّل",
+    excludeOffLabel: "متوقف",
     switchLang: "Switch to English",
     langButton: "EN",
     waShort: "واتساب",

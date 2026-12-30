@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  EXCLUDE_COOKIE_MAX_AGE,
+  EXCLUDE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   createSessionToken,
   isAuthConfigured,
@@ -94,12 +96,23 @@ export async function POST(request: Request) {
     { status: 200, headers: NO_STORE_HEADERS },
   );
 
+  const secure = shouldUseSecureCookie(request);
+
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "strict",
-    secure: shouldUseSecureCookie(request),
+    secure,
     path: "/",
     maxAge,
+  });
+
+  // Automatically exclude this owner device from analytics for 1 year.
+  response.cookies.set(EXCLUDE_COOKIE_NAME, "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: EXCLUDE_COOKIE_MAX_AGE,
   });
 
   return response;

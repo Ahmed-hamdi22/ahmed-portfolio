@@ -273,8 +273,10 @@ function getLinkIcon(name: string) {
 
 export function AnalyticsDashboard({
   initialSummary,
+  initialExcluded,
 }: {
   initialSummary: AnalyticsSummary;
+  initialExcluded: boolean;
 }) {
   const router = useRouter();
   const { language, setLanguage } = usePortfolio();
@@ -282,6 +284,8 @@ export function AnalyticsDashboard({
   const c = dashboardCopy[isAr ? "ar" : "en"];
 
   const [summary, setSummary] = useState<AnalyticsSummary>(initialSummary);
+  const [excluded, setExcluded] = useState<boolean>(initialExcluded);
+  const [updatingExclude, setUpdatingExclude] = useState(false);
   const [chartMetric, setChartMetric] = useState<"visitors" | "pageviews">(
     "visitors",
   );
@@ -357,6 +361,30 @@ export function AnalyticsDashboard({
     }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2200);
+  }
+
+  async function handleToggleExclude() {
+    if (updatingExclude) return;
+    const next = !excluded;
+    setUpdatingExclude(true);
+    try {
+      const response = await fetch("/api/analytics/exclude", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ excluded: next }),
+        credentials: "same-origin",
+      });
+      if (response.status === 401) {
+        router.refresh();
+        return;
+      }
+      if (response.ok) {
+        const data = (await response.json()) as { excluded: boolean };
+        setExcluded(data.excluded);
+      }
+    } finally {
+      setUpdatingExclude(false);
+    }
   }
 
   async function handleSignOut() {
@@ -497,6 +525,53 @@ export function AnalyticsDashboard({
             </button>
           </div>
         </header>
+
+        {/* Exclude My Device Toggle */}
+        <section className="rounded-2xl border border-[#d7d0c5] dark:border-white/15 bg-[#faf7f1] dark:bg-[#102638] px-4 py-3.5 sm:px-5 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold flex items-center gap-2">
+              <ShieldCheck
+                className={`h-4 w-4 shrink-0 ${excluded ? "text-[#34d399]" : "text-[#5e6870] dark:text-[#b4c2cc]"}`}
+              />
+              <span>{c.excludeDeviceTitle}</span>
+            </p>
+            <p className="text-xs text-[#5e6870] dark:text-[#b4c2cc] mt-0.5 leading-relaxed">
+              {excluded ? c.excludeDeviceOn : c.excludeDeviceOff}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={excluded}
+            aria-label={c.excludeDeviceTitle}
+            disabled={updatingExclude}
+            onClick={handleToggleExclude}
+            className={`relative inline-flex h-8 w-[74px] shrink-0 items-center rounded-full border transition-colors px-1 disabled:opacity-60 ${
+              excluded
+                ? "border-[#34d399]/60 bg-[#34d399]/20"
+                : "border-[#d7d0c5] dark:border-white/20 bg-[#e9e3d8] dark:bg-white/10"
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-6 rounded-full shadow transition-transform ${
+                excluded
+                  ? isAr
+                    ? "-translate-x-10 bg-[#34d399]"
+                    : "translate-x-10 bg-[#34d399]"
+                  : "translate-x-0 bg-[#5e6870] dark:bg-[#b4c2cc]"
+              }`}
+            />
+            <span
+              className={`pointer-events-none absolute text-[10px] font-mono font-bold uppercase ${
+                excluded
+                  ? "start-2.5 text-[#0f6a49] dark:text-[#9ef2d2]"
+                  : "end-2.5 text-[#5e6870] dark:text-[#b4c2cc]"
+              }`}
+            >
+              {excluded ? c.excludeOnLabel : c.excludeOffLabel}
+            </span>
+          </button>
+        </section>
 
         {/* Anomaly Alerts */}
         {visibleAlerts.length > 0 && (

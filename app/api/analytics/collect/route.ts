@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isRequestExcluded } from "@/lib/analytics/auth";
 import {
   clampDurationSeconds,
   classifySource,
@@ -38,6 +39,11 @@ const NO_STORE_HEADERS = {
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
     return new NextResponse(null, { status: 403, headers: NO_STORE_HEADERS });
+  }
+
+  // Never count visits from an owner device marked excluded after login.
+  if (isRequestExcluded(request)) {
+    return new NextResponse(null, { status: 204, headers: NO_STORE_HEADERS });
   }
 
   // Respect visitor privacy signals (Do Not Track / Global Privacy Control).

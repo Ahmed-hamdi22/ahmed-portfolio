@@ -9,6 +9,7 @@ import type {
   TrafficAlert,
 } from "./types";
 import { escapeCsvCell, getUtcDay } from "./privacy";
+import { getRedisRestConfig } from "./redis-config";
 
 const MAX_LOCAL_EVENTS = 50_000;
 const MAX_REDIS_EVENTS = 10_000;
@@ -23,19 +24,8 @@ const globalForAnalytics = globalThis as typeof globalThis & {
   __portfolioAnalyticsEvents?: StoredAnalyticsEvent[];
 };
 
-function getRedisConfig(): { url: string; token: string } | null {
-  const url =
-    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
-    process.env.KV_REST_API_URL?.trim() ||
-    process.env.REDIS_REST_URL?.trim() ||
-    process.env.STORAGE_REST_API_URL?.trim();
-  const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
-    process.env.KV_REST_API_TOKEN?.trim() ||
-    process.env.REDIS_REST_TOKEN?.trim() ||
-    process.env.STORAGE_REST_API_TOKEN?.trim();
-  if (!url || !token) return null;
-  return { url: url.replace(/\/+$/, ""), token };
+function getRedisConfig() {
+  return getRedisRestConfig();
 }
 
 export function getStorageMode(): "redis" | "local" | "vercel-ephemeral" {

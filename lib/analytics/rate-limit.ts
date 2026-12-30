@@ -1,3 +1,5 @@
+import { getRedisRestConfig } from "./redis-config";
+
 interface RateLimitEntry {
   timestamps: number[];
 }
@@ -11,19 +13,8 @@ interface RateLimitResult {
 const memoryBuckets = new Map<string, RateLimitEntry>();
 const MAX_BUCKETS = 5000;
 
-function getRedisConfig(): { url: string; token: string } | null {
-  const url =
-    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
-    process.env.KV_REST_API_URL?.trim() ||
-    process.env.REDIS_REST_URL?.trim() ||
-    process.env.STORAGE_REST_API_URL?.trim();
-  const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
-    process.env.KV_REST_API_TOKEN?.trim() ||
-    process.env.REDIS_REST_TOKEN?.trim() ||
-    process.env.STORAGE_REST_API_TOKEN?.trim();
-  if (!url || !token) return null;
-  return { url: url.replace(/\/+$/, ""), token };
+function getRedisConfig() {
+  return getRedisRestConfig();
 }
 
 function pruneMemoryBuckets(now: number, windowMs: number) {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   isAuthConfigured,
+  isServerDeviceExcluded,
   isServerSessionAuthenticated,
 } from "@/lib/analytics/auth";
 import { getAnalyticsSummary } from "@/lib/analytics/store";
@@ -34,6 +35,14 @@ export default async function AnalyticsPage() {
     return <AnalyticsLogin configured={configured} />;
   }
 
-  const initialSummary = await getAnalyticsSummary();
-  return <AnalyticsDashboard initialSummary={initialSummary} />;
+  const [initialSummary, initialExcluded] = await Promise.all([
+    getAnalyticsSummary(),
+    isServerDeviceExcluded(),
+  ]);
+  return (
+    <AnalyticsDashboard
+      initialSummary={initialSummary}
+      initialExcluded={initialExcluded}
+    />
+  );
 }

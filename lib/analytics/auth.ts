@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE_NAME = "portfolio_analytics_session";
+export const EXCLUDE_COOKIE_NAME = "portfolio_analytics_exclude";
+export const EXCLUDE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
 interface SessionPayload {
@@ -179,4 +181,20 @@ export function isRequestAuthenticated(request: Request): boolean {
     }
   }
   return false;
+}
+
+export function isRequestExcluded(request: Request): boolean {
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  for (const part of cookieHeader.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === EXCLUDE_COOKIE_NAME) {
+      return rest.join("=").trim() === "1";
+    }
+  }
+  return false;
+}
+
+export async function isServerDeviceExcluded(): Promise<boolean> {
+  const cookieStore = await cookies();
+  return cookieStore.get(EXCLUDE_COOKIE_NAME)?.value === "1";
 }
